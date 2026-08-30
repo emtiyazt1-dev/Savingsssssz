@@ -12,6 +12,72 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     
     <style>
+        /* --- VIRTUAL NFC ANIMATION --- */
+.nfc-processing {
+    animation: nfcTap 1.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+    z-index: 50;
+}
+
+@keyframes nfcTap {
+    0% { transform: scale(1) translateY(0) rotateX(0deg) rotateY(0deg); box-shadow: 0 10px 25px rgba(0,0,0,0.4); }
+    40% { transform: scale(1.08) translateY(-15px) rotateX(15deg) rotateY(5deg); box-shadow: 0 20px 40px rgba(16, 185, 129, 0.6); } /* Green glowing feel */
+    60% { transform: scale(1.08) translateY(-15px) rotateX(15deg) rotateY(5deg); box-shadow: 0 20px 40px rgba(16, 185, 129, 0.8); }
+    100% { transform: scale(1) translateY(0) rotateX(0deg) rotateY(0deg); box-shadow: 0 10px 25px rgba(0,0,0,0.4); }
+}
+
+/* --- E-STATEMENT MODAL --- */
+.statement-overlay {
+    position: fixed;
+    top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(11, 17, 33, 0.95);
+    backdrop-filter: blur(8px);
+    z-index: 200;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    opacity: 0; pointer-events: none;
+    transition: 0.3s ease; padding: 1.5rem;
+}
+
+.statement-overlay.active {
+    opacity: 1; pointer-events: auto;
+}
+
+.statement-card {
+    background: #fff;
+    width: 100%; max-width: 350px;
+    border-radius: 12px;
+    padding: 2rem;
+    color: #1E293B;
+    position: relative;
+    box-shadow: 0 15px 40px rgba(0,0,0,0.5);
+    transform: translateY(20px);
+    transition: 0.4s ease;
+}
+
+.statement-overlay.active .statement-card {
+    transform: translateY(0);
+}
+
+.receipt-header { text-align: center; margin-bottom: 1.5rem; border-bottom: 1px dashed #CBD5E1; padding-bottom: 1rem; }
+.receipt-header h2 { font-size: 1.5rem; color: var(--primary); margin-bottom: 5px; }
+.receipt-row { display: flex; justify-content: space-between; margin-bottom: 0.8rem; font-size: 0.9rem; }
+.receipt-row strong { color: #0F172A; }
+.receipt-total { border-top: 2px solid #CBD5E1; padding-top: 1rem; margin-top: 1rem; font-size: 1.2rem; font-weight: 700; display: flex; justify-content: space-between; color: var(--primary); }
+
+.statement-actions {
+    display: flex; gap: 10px; margin-top: 20px; width: 100%; max-width: 350px;
+}
+
+/* Print specific styles */
+@media print {
+    body * { visibility: hidden; }
+    #statement-print-area, #statement-print-area * { visibility: visible; }
+    #statement-print-area { position: absolute; left: 0; top: 0; width: 100%; }
+    .statement-actions { display: none; }
+                    }
+        
         :root {
             --bg-color: #0B1121;
             --app-bg: #0F172A;
@@ -636,6 +702,82 @@
 
         // Initialize App
         initProfile(); renderTransactions(); renderNotes();
-    </script>
+  // Function to start the NFC Tap Animation
+function startNFCPayment() {
+    // Tomar first credit card ta select korchi animation er jonno
+    const card = document.querySelector('.credit-card'); 
+    
+    if(card) {
+        // Add the rotation/tap animation class
+        card.classList.add('nfc-processing');
+        
+        // Wait for the animation to finish (1.5 seconds)
+        setTimeout(() => {
+            // Remove animation class for future uses
+            card.classList.remove('nfc-processing');
+            
+            // Set current date in receipt
+            const dateStr = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+            document.getElementById('receipt-date').innerText = dateStr;
+
+            // Show the statement modal
+            document.getElementById('statementModal').classList.add('active');
+        }, 1500); // 1500ms = 1.5s (matches CSS animation duration)
+    }
+}
+
+// Function to print the statement
+function printStatement() {
+    window.print();
+}
+
+// Function to close the statement modal
+function closeStatement() {
+    document.getElementById('statementModal').classList.remove('active');
+}
+            
+        </script>
+    <!-- E-Statement Modal -->
+<div class="statement-overlay" id="statementModal">
+    <div class="statement-card" id="statement-print-area">
+        <div class="receipt-header">
+            <h2><i class="ri-checkbox-circle-fill"></i> Payment Success</h2>
+            <p>VaultSpace Premium</p>
+        </div>
+        <div class="receipt-row">
+            <span>Date:</span>
+            <strong id="receipt-date">Oct 24, 2026</strong>
+        </div>
+        <div class="receipt-row">
+            <span>Transaction ID:</span>
+            <strong>#VS-9847291</strong>
+        </div>
+        <div class="receipt-row">
+            <span>Payment Method:</span>
+            <strong>NFC Tap (Virtual)</strong>
+        </div>
+        <div class="receipt-row">
+            <span>Amount:</span>
+            <strong>$120.00</strong>
+        </div>
+        <div class="receipt-total">
+            <span>Total Paid:</span>
+            <span>$120.00</span>
+        </div>
+        <div style="text-align: center; margin-top: 1.5rem; font-size: 0.8rem; color: #64748B;">
+            Thank you for using VaultSpace!
+        </div>
+    </div>
+
+    <div class="statement-actions">
+        <button class="submit-btn" onclick="printStatement()" style="flex: 1;">
+            <i class="ri-printer-line"></i> Print Receipt
+        </button>
+        <button class="btn-close-modal" onclick="closeStatement()" style="width: 50px;">
+            <i class="ri-close-line"></i>
+        </button>
+    </div>
+</div>
+    
 </body>
 </html>
