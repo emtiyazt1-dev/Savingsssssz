@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VaultSpace MFS - Super App</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/remixicon@3.5.0/fonts/remixicon.css" rel="stylesheet">
+
+    <style>
+        :root {
+            --bg-color: #030712;
+            --app-bg: #0B1120;
+            --surface: #1E293B;
+            --surface-light: #334155;
+            --primary: #10B981;
+            --primary-gradient: linear-gradient(135deg, #10B981 0%, #059669 100%);
+            --secondary: #3B82F6;
+            --danger: #F43F5E;
+            --text-main: #F8FAFC;
+            --text-muted: #94A3B8;
+            --border: rgba(255, 255, 255, 0.08);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Poppins', sans-serif; }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            display: flex; justify-content: center; align-items: center; min-height: 100vh;
+            overflow: hidden;
+        }
+
+        .app-container {
+            width: 100%; max-width: 420px; height: 100vh; background: var(--app-bg);
+            position: relative; overflow: hidden; display: flex; flex-direction: column;
+        }
+
+        @media (min-width: 480px) {
+            .app-container {
+                height: 90vh; max-height: 850px; border-radius: 35px;
+                box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7);
+                border: 6px solid #1E293B;
+            }
+        }
+
+        header { padding: 1.2rem 1.5rem; display: flex; justify-content: space-between; align-items: center; z-index: 10; background: var(--app-bg); border-bottom: 1px solid var(--border); }
+        header h1 { font-size: 1.2rem; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+        header h1 i { color: var(--primary); }
+        .user-avatar { width: 38px; height: 38px; border-radius: 50%; background: var(--primary-gradient); display: flex; justify-content: center; align-items: center; color: white; font-size: 1.1rem; cursor: pointer; box-shadow: 0 4px 10px rgba(16,185,129,0.3); }
+
+        .screen { flex: 1; overflow-y: auto; padding: 1.2rem 1.5rem 6rem; display: none; animation: fadeIn 0.3s ease; scrollbar-width: none; }
+        .screen::-webkit-scrollbar { display: none; }
+        .screen.active { display: block; }
+        
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* --- Wallet Header Card --- */
+        .wallet-card { background: linear-gradient(135deg, #1E293B 0%, #0F172A 100%); padding: 1.2rem; border-radius: 18px; border: 1px solid var(--border); margin-bottom: 1.2rem; box-shadow: 0 8px 20px rgba(0,0,0,0.3); display: flex; justify-content: space-between; align-items: center; }
+        .wallet-card h3 { font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
+        .wallet-card h2 { font-size: 1.5rem; font-weight: 700; color: var(--primary); margin-top: 2px; }
+
+        /* --- MFS Grid Services (bkash style) --- */
+        .services-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 1.2rem; }
+        .service-tile { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 12px 6px; text-align: center; cursor: pointer; transition: 0.2s; }
+        .service-tile:active { transform: scale(0.95); background: var(--surface-light); }
+        .service-tile i { font-size: 1.5rem; color: var(--primary); margin-bottom: 4px; display: block; }
+        .service-tile span { font-size: 0.68rem; font-weight: 500; color: var(--text-main); }
+
+        /* --- NFC Card Container & Animation --- */
+        .card-container { margin: 0.5rem 0 1.2rem; perspective: 1200px; display: flex; justify-content: center; }
+        .credit-card {
+            width: 100%; max-width: 320px; height: 175px; border-radius: 18px;
+            padding: 1.2rem; color: white; position: relative; overflow: hidden;
+            background: linear-gradient(135deg, #1E293B 0%, #0B1120 100%);
+            border: 1px solid rgba(255,255,255,0.15);
+            box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+            display: flex; flex-direction: column; justify-content: space-between;
+            transition: all 0.4s ease; transform-origin: center center;
+        }
+        .card-top { display: flex; justify-content: space-between; align-items: flex-start; z-index: 2; }
+        .card-chip { width: 35px; height: 26px; background: linear-gradient(135deg, #e5b252 0%, #d4af37 100%); border-radius: 5px; }
+        .card-middle h2 { font-size: 1.3rem; font-weight: 600; letter-spacing: 2px; margin-top: 5px; z-index: 2; }
+        .card-bottom { display: flex; justify-content: space-between; align-items: flex-end; z-index: 2; }
+
+        /* NFC Portrait Tap Animation */
+        .nfc-processing { animation: nfcRotateTap 2.2s cubic-bezier(0.25, 1, 0.5, 1) forwards; z-index: 50; }
+        @keyframes nfcRotateTap {
+            0% { transform: rotateZ(0deg) rotateX(0deg) scale(1); }
+            30% { transform: rotateZ(90deg) rotateX(15deg) translateY(-15px) scale(1.05); box-shadow: 0 15px 30px rgba(16, 185, 129, 0.4); }
+            50% { transform: rotateZ(90deg) rotateX(40deg) translateY(-30px) scale(1.1); box-shadow: 0 0 45px rgba(16, 185, 129, 0.8); }
+            60% { transform: rotateZ(90deg) rotateX(40deg) translateY(-30px) scale(1.1); }
+            100% { transform: rotateZ(0deg) rotateX(0deg) scale(1); }
+        }
+      /* --- Forms & UI Elements --- */
+        .mfs-box { background: var(--surface); padding: 1.2rem; border-radius: 18px; border: 1px solid var(--border); margin-bottom: 1.2rem; }
+        .mfs-box input, .mfs-box select, .mfs-box textarea { width: 100%; padding: 0.85rem 1rem; border-radius: 12px; background: rgba(0,0,0,0.3); border: 1px solid var(--border); color: white; font-size: 0.9rem; margin-bottom: 10px; outline: none; }
+        .mfs-box input:focus, .mfs-box select:focus { border-color: var(--primary); }
+        .mfs-box select option { background: var(--surface); color: white; }
+        
+        .btn-mfs { width: 100%; padding: 0.9rem; background: var(--primary-gradient); color: white; border: none; border-radius: 12px; font-weight: 600; font-size: 0.95rem; cursor: pointer; display: flex; justify-content: center; align-items: center; gap: 8px; box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3); }
+        .btn-mfs:active { transform: scale(0.97); }
+
+        /* --- Toast Notification --- */
+        .toast { position: absolute; top: -100px; left: 50%; transform: translateX(-50%); background: #10B981; color: white; padding: 10px 20px; border-radius: 30px; font-weight: 500; font-size: 0.85rem; display: flex; align-items: center; gap: 8px; box-shadow: 0 10px 25px rgba(16,185,129,0.5); transition: 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); z-index: 200; width: max-content; }
+        .toast.show { top: 20px; }
+
+        /* --- Lists (History / Notes) --- */
+        .tx-item { background: var(--surface); padding: 0.85rem 1rem; border-radius: 12px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; border: 1px solid var(--border); }
+        .tx-info h4 { font-size: 0.85rem; font-weight: 600; margin-bottom: 2px; }
+        .tx-info span { font-size: 0.68rem; color: var(--text-muted); }
+        .tx-amount { font-weight: 600; font-size: 0.9rem; }
+        .tx-amount.credit { color: var(--primary); }
+        .tx-amount.debit { color: var(--danger); }
+
+        /* --- Profile Elements --- */
+        .profile-header { text-align: center; margin-bottom: 1.2rem; }
+        .profile-avatar-lg { width: 70px; height: 70px; border-radius: 50%; background: var(--primary-gradient); margin: 0 auto 8px; display: flex; justify-content: center; align-items: center; font-size: 2rem; color: white; box-shadow: 0 6px 15px rgba(16,185,129,0.4); }
+        .list-item { background: var(--surface); padding: 0.85rem 1rem; border-radius: 12px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; border: 1px solid var(--border); cursor: pointer; font-size: 0.85rem; }
+
+        /* --- Modal Overlays (Receipt & Sub-screens) --- */
+        .modal-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(3, 7, 18, 0.92); backdrop-filter: blur(10px); z-index: 150; display: flex; flex-direction: column; justify-content: center; align-items: center; opacity: 0; pointer-events: none; transition: 0.3s ease; padding: 1.5rem; }
+        .modal-overlay.active { opacity: 1; pointer-events: auto; }
+        
+        .receipt-card { background: #fff; width: 100%; max-width: 320px; border-radius: 16px; padding: 1.6rem; color: #0F172A; transform: translateY(40px); transition: 0.4s ease; box-shadow: 0 20px 40px rgba(0,0,0,0.6); }
+        .modal-overlay.active .receipt-card { transform: translateY(0); }
+        .r-header { text-align: center; border-bottom: 2px dashed #CBD5E1; padding-bottom: 0.8rem; margin-bottom: 0.8rem; }
+        .r-header h2 { color: var(--primary); font-size: 1.2rem; display: flex; justify-content: center; align-items: center; gap: 5px; }
+        .r-row { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 0.82rem; }
+        .r-total { border-top: 2px solid #CBD5E1; padding-top: 8px; margin-top: 8px; font-size: 1.05rem; font-weight: 700; display: flex; justify-content: space-between; color: var(--primary); }
+        .modal-btns { display: flex; gap: 8px; margin-top: 15px; width: 100%; max-width: 320px; }
+        .btn-print { flex: 1; background: var(--primary-gradient); color: white; border: none; padding: 10px; border-radius: 10px; font-weight: 600; cursor: pointer; display: flex; justify-content: center; align-items: center; gap: 5px; font-size: 0.85rem; }
+        .btn-close { width: 42px; background: #E2E8F0; border: none; color: #0F172A; border-radius: 10px; cursor: pointer; font-size: 1.1rem; }
+
+        /* --- Bottom Navigation --- */
+        .bottom-nav { position: absolute; bottom: 0; left: 0; width: 100%; height: 68px; background: rgba(11, 17, 32, 0.95); backdrop-filter: blur(10px); border-top: 1px solid var(--border); display: flex; justify-content: space-around; align-items: center; z-index: 100; padding-bottom: env(safe-area-inset-bottom); }
+        .nav-item { display: flex; flex-direction: column; align-items: center; gap: 3px; color: var(--text-muted); cursor: pointer; transition: 0.3s; width: 55px; }
+        .nav-item i { font-size: 1.2rem; transition: 0.3s; }
+        .nav-item span { font-size: 0.62rem; font-weight: 500; }
+        .nav-item.active { color: var(--primary); }
+        .nav-item.active i { transform: translateY(-2px); }
+
+        @media print {
+            body * { visibility: hidden; }
+            #printArea, #printArea * { visibility: visible; }
+            #printArea { position: absolute; left: 0; top: 0; width: 100%; transform: none !important; margin: 0; padding: 20px; background: white; }
+            .modal-overlay { background: white; }
+            .modal-btns, .bottom-nav, header { display: none !important; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="app-container">
+        <div class="toast" id="appToast">
+            <i class="ri-checkbox-circle-fill"></i> <span id="toastText">Successful!</span>
+        </div>
+
+        <header>
+            <h1><i class="ri-secure-payment-fill"></i> VaultSpace</h1>
+            <div class="user-avatar" onclick="switchScreen('profile')"><i class="ri-user-smile-line"></i></div>
+        </header>
+
+        <div class="screen active" id="home-screen">
+            <div class="wallet-card">
+                <div>
+                    <h3>Available Balance</h3>
+                    <h2 id="displayBalance">$12,450.00</h2>
+                </div>
+                <button class="btn-mfs" style="width: auto; padding: 8px 12px; font-size: 0.8rem;" onclick="openModal('addMoneyModal')">
+                    <i class="ri-add-circle-fill"></i> Top-up
+                </button>
+            </div>
+
+            <div style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 8px; text-transform: uppercase; font-weight: 600;">MFS Services</div>
+            <div class="services-grid">
+                <div class="service-tile" onclick="switchScreen('transfer')">
+                    <i class="ri-send-plane-fill"></i>
+                    <span>Send Money</span>
+                </div>
+                <div class="service-tile" onclick="switchScreen('cashout')">
+                    <i class="ri-bank-card-fill"></i>
+                    <span>Cash Out</span>
+                </div>
+                <div class="service-tile" onclick="switchScreen('recharge')">
+                    <i class="ri-smartphone-line"></i>
+                    <span>Recharge</span>
+                </div>
+                <div class="service-tile" onclick="switchScreen('billpay')">
+                    <i class="ri-bill-line"></i>
+                    <span>Bill Pay</span>
+                </div>
+            </div>
+
+            <div style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 4px; text-transform: uppercase; font-weight: 600;">NFC POS Terminal</div>
+            <div class="card-container">
+                <div class="credit-card" id="nfcCard">
+                    <div class="card-top">
+                        <div class="card-chip"></div>
+                        <i class="ri-contactless-line" style="font-size: 1.5rem; opacity: 0.8;"></i>
+                    </div>
+                    <div class="card-middle">
+                        <h2>**** **** **** 9801</h2>
+                    </div>
+                    <div class="card-bottom">
+                        <div>
+                            <div style="font-size: 0.58rem; opacity: 0.8;">Account Holder</div>
+                            <div style="font-weight: 500; font-size: 0.8rem;" id="cardHolderName">Emti</div>
+                        </div>
+                        <i class="ri-visa-line" style="font-size: 1.8rem;"></i>
+                    </div>
+                </div>
+            </div>
+                 <div class="mfs-box" style="padding: 1rem;">
+                <input type="number" id="payAmount" placeholder="Enter Tap & Pay Amount ($)" value="100.00" style="margin-bottom: 8px;">
+                <button class="btn-mfs" onclick="executeNFCPayment()">
+                    <i class="ri-rfid-line"></i> Tap to Pay via NFC
+                </button>
+            </div>
+        </div>
+
+        <div class="screen" id="transfer-screen">
+            <h2 style="font-size: 1.1rem; margin-bottom: 0.8rem; font-weight: 600;">Send Money</h2>
+            <div class="mfs-box">
+                <input type="text" id="sendAcc" placeholder="Receiver Account / Phone No">
+                <input type="number" id="sendAmt" placeholder="Amount ($)">
+                <button class="btn-mfs" style="background: var(--secondary);" onclick="handleAction('Send Money')">Proceed Transfer</button>
+            </div>
+        </div>
+
+        <div class="screen" id="cashout-screen">
+            <h2 style="font-size: 1.1rem; margin-bottom: 0.8rem; font-weight: 600;">Cash Out (Agent)</h2>
+            <div class="mfs-box">
+                <input type="text" placeholder="Agent Number">
+                <input type="number" id="cashoutAmt" placeholder="Amount ($)">
+                <button class="btn-mfs" style="background: #F59E0B;" onclick="handleAction('Cash Out')">Confirm Cash Out</button>
+            </div>
+        </div>
+
+        <div class="screen" id="recharge-screen">
+            <h2 style="font-size: 1.1rem; margin-bottom: 0.8rem; font-weight: 600;">Mobile Recharge</h2>
+            <div class="mfs-box">
+                <input type="text" placeholder="Mobile Number">
+                <select>
+                    <option>Prepaid</option>
+                    <option>Postpaid</option>
+                </select>
+                <input type="number" placeholder="Amount ($)">
+                <button class="btn-mfs" onclick="handleAction('Recharge')">Recharge Now</button>
+            </div>
+        </div>
+
+        <div class="screen" id="billpay-screen">
+            <h2 style="font-size: 1.1rem; margin-bottom: 0.8rem; font-weight: 600;">Utility Bill Pay</h2>
+            <div class="mfs-box">
+                <select>
+                    <option>Electricity (DESCO)</option>
+                    <option>Internet (ISP)</option>
+                    <option>Water Supply</option>
+                </select>
+                <input type="text" placeholder="Bill Account / Meter No">
+                <input type="number" placeholder="Total Bill Amount ($)">
+                <button class="btn-mfs" onclick="handleAction('Bill Pay')">Pay Bill</button>
+            </div>
+        </div>
+
+        <div class="screen" id="history-screen">
+            <h2 style="font-size: 1.1rem; margin-bottom: 0.8rem; font-weight: 600;">Transaction History</h2>
+            <div id="historyContainer"></div>
+        </div>
+
+        <div class="screen" id="profile-screen">
+            <div class="profile-header">
+                <div class="profile-avatar-lg"><i class="ri-user-line"></i></div>
+                <h2 id="profileDisplayName">Emti</h2>
+                <p style="color: var(--text-muted); font-size: 0.78rem;" id="profileDisplayEmail">emti@vaultspace.io</p>
+            </div>
+            
+            <div class="mfs-box" style="text-align: left; padding: 1rem;">
+                <p style="font-size: 0.8rem; font-weight: 600; margin-bottom: 8px; color: var(--primary);">Update Account Details</p>
+                <input type="text" id="updateName" value="Emti" style="margin-bottom: 6px;">
+                <input type="email" id="updateEmail" value="emti@vaultspace.io" style="margin-bottom: 6px;">
+                <button class="btn-mfs" onclick="saveProfile()" style="padding: 0.65rem; font-size: 0.85rem;">Save Changes</button>
+            </div>
+
+            <div class="list-item" onclick="triggerToast('Security features enabled')"><span><i class="ri-shield-check-line"></i> 2-Step PIN Protection</span> <i class="ri-arrow-right-s-line"></i></div>
+            <div class="list-item" onclick="triggerToast('Logged out securely')"><span><i class="ri-logout-box-line" style="color: var(--danger);"></i> <span style="color: var(--danger);">Logout Session</span></span></div>
+        </div>
+
+        <div class="modal-overlay" id="addMoneyModal">
+            <div class="receipt-card" style="padding: 1.4rem;">
+                <h3 style="margin-bottom: 6px; color: var(--primary);">Top-Up Wallet</h3>
+                <p style="font-size: 0.78rem; color: #64748B; margin-bottom: 10px;">Deposit funds via Bank / Card:</p>
+                <input type="number" id="addAmountInput" placeholder="500" style="width: 100%; padding: 10px; border: 1px solid #CBD5E1; border-radius: 10px; margin-bottom: 10px; outline: none;">
+                <div style="display: flex; gap: 8px;">
+                    <button class="btn-mfs" onclick="confirmAddMoney()" style="flex: 1; padding: 8px; font-size: 0.85rem;">Deposit</button>
+                    <button class="btn-close" onclick="closeModal('addMoneyModal')">X</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="modal-overlay" id="receiptModal">
+            <div class="receipt-card" id="printArea">
+                <div class="r-header">
+                    <h2><i class="ri-checkbox-circle-fill"></i> Success Receipt</h2>
+                    <p style="font-size: 0.72rem; color: #64748B;">VaultSpace Digital MFS</p>
+                </div>
+                <div class="r-row"><span>Date & Time:</span> <strong id="r-date">--</strong></div>
+                <div class="r-row"><span>Transaction ID:</span> <strong>#VS-89102X</strong></div>
+                <div class="r-row"><span>Channel:</span> <strong id="r-channel">NFC Terminal</strong></div>
+                <div class="r-total"><span>Total Amount:</span> <span id="r-amount">$0.00</span></div>
+                <p style="text-align: center; margin-top: 12px; font-size: 0.68rem; color: #94A3B8;">Secure electronic token receipt.</p>
+            </div>
+            <div class="modal-btns">
+                <button class="btn-print" onclick="window.print()"><i class="ri-printer-line"></i> Print</button>
+                <button class="btn-close" onclick="closeModal('receiptModal')">X</button>
+            </div>
+        </div>
+
+        <div class="bottom-nav">
+            <div class="nav-item active" onclick="switchScreen('home', this)">
+                <i class="ri-home-4-line"></i><span>Home</span>
+            </div>
+            <div class="nav-item" onclick="switchScreen('transfer', this)">
+                <i class="ri-send-plane-line"></i><span>Send</span>
+            </div>
+            <div class="nav-item" onclick="switchScreen('history', this)">
+                <i class="ri-history-line"></i><span>History</span>
+            </div>
+            <div class="nav-item" onclick="switchScreen('profile', this)">
+                <i class="ri-user-3-line"></i><span>Profile</span>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        let currentBalance = 12450.00;
+        let transactionHistory = [
+            { title: 'Salary Deposit', type: 'credit', amount: 3500.00, date: 'Yesterday' },
+            { title: 'SuperShop NFC POS', type: 'debit', amount: 45.00, date: 'Aug 28' }
+        ];
+
+        function switchScreen(screenId, element = null) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(screenId + '-screen').classList.add('active');
+
+            if(element) {
+                document.querySelectorAll('.nav-item').forEach(nav => nav.classList.remove('active'));
+                element.classList.add('active');
+            } else if (screenId === 'profile') {
+                document.querySelectorAll('.nav-item').forEach(nav => nav.classList.remove('active'));
+                document.querySelectorAll('.nav-item')[3].classList.add('active');
+            } else if (screenId === 'home') {
+                document.querySelectorAll('.nav-item').forEach(nav => nav.classList.remove('active'));
+                document.querySelectorAll('.nav-item')[0].classList.add('active');
+            } else if (screenId === 'transfer') {
+                document.querySelectorAll('.nav-item').forEach(nav => nav.classList.remove('active'));
+                document.querySelectorAll('.nav-item')[1].classList.add('active');
+            }
+
+            if(screenId === 'history') renderHistory();
+        }
+
+        function triggerToast(text) {
+            const toast = document.getElementById('appToast');
+            document.getElementById('toastText').innerText = text;
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 2500);
+        }
+
+        function updateBalanceDisplay() {
+            document.getElementById('displayBalance').innerText = '$' + currentBalance.toLocaleString('en-US', {minimumFractionDigits: 2});
+        }
+
+        function openModal(id) { document.getElementById(id).classList.add('active'); }
+        function closeModal(id) { document.getElementById(id).classList.remove('active'); }
+
+        function confirmAddMoney() {
+            const amt = parseFloat(document.getElementById('addAmountInput').value);
+            if(amt && amt > 0) {
+                currentBalance += amt;
+                updateBalanceDisplay();
+                transactionHistory.unshift({ title: 'Top-up Deposit', type: 'credit', amount: amt, date: 'Just now' });
+                closeModal('addMoneyModal');
+                triggerToast('Successfully Added $' + amt.toFixed(2));
+                document.getElementById('addAmountInput').value = '';
+            } else {
+                alert('Enter valid amount');
+            }
+        }
+        // NFC Tap Execution with rotation & statement
+        function executeNFCPayment() {
+            const card = document.getElementById('nfcCard');
+            const amountVal = document.getElementById('payAmount').value;
+            const amount = amountVal ? parseFloat(amountVal) : 0;
+            
+            if(amount <= 0 || amount > currentBalance) {
+                triggerToast(amount > currentBalance ? 'Insufficient Balance!' : 'Enter valid amount');
+                return;
+            }
+
+            if(card) {
+                card.classList.add('nfc-processing');
+                
+                const dateObj = new Date();
+                document.getElementById('r-date').innerText = dateObj.toLocaleDateString() + ' ' + dateObj.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+                document.getElementById('r-amount').innerText = '$' + amount.toFixed(2);
+                document.getElementById('r-channel').innerText = 'NFC POS Terminal';
+
+                setTimeout(() => {
+                    card.classList.remove('nfc-processing');
+                    currentBalance -= amount;
+                    updateBalanceDisplay();
+                    transactionHistory.unshift({ title: 'NFC POS Payment', type: 'debit', amount: amount, date: 'Just now' });
+
+                    triggerToast('Payment Done Successfully!');
+                    setTimeout(() => openModal('receiptModal'), 700);
+                }, 2200); 
+            }
+        }
+
+        // Generic MFS Action (Send money, cashout, etc)
+        function handleAction(actionName) {
+            triggerToast(actionName + ' Successful!');
+            switchScreen('history');
+        }
+
+        function renderHistory() {
+            const container = document.getElementById('historyContainer');
+            container.innerHTML = '';
+            transactionHistory.forEach(tx => {
+                const isCredit = tx.type === 'credit';
+                container.innerHTML += `
+                    <div class="tx-item">
+                        <div class="tx-info">
+                            <h4>${tx.title}</h4>
+                            <span>${tx.date}</span>
+                        </div>
+                        <div class="tx-amount ${isCredit ? 'credit' : 'debit'}">
+                            ${isCredit ? '+' : '-'}$${tx.amount.toFixed(2)}
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        function saveProfile() {
+            const name = document.getElementById('updateName').value;
+            const email = document.getElementById('updateEmail').value;
+            if(name && email) {
+                document.getElementById('profileDisplayName').innerText = name;
+                document.getElementById('profileDisplayEmail').innerText = email;
+                document.getElementById('cardHolderName').innerText = name;
+                triggerToast('Profile Updated!');
+            }
+        }
+
+        renderHistory();
+    </script>
+</body>
+</html>
